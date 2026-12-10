@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import crypto from "crypto";
-import { readDb, UserRecord, UserGender } from "./db";
+import { readDb, UserRecord, UserGender, resolveUserAvatar } from "./db";
 
 export const SESSION_COOKIE_NAME = "meminda_session";
 const SESSION_SECRET =
@@ -37,7 +37,7 @@ export function toPublicUser(user: UserRecord, includePrivate = false): PublicUs
       : {}),
     bioKa: user.bioKa,
     bioEn: user.bioEn,
-    avatarUrl: user.avatarUrl,
+    avatarUrl: resolveUserAvatar(user.avatarUrl, user.gender),
     createdAt: user.createdAt,
   };
 }

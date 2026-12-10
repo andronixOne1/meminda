@@ -7,16 +7,10 @@ import {
   UserRecord,
   sanitizeUserDemographics,
   logAnalyticsEvent,
+  getDefaultAvatarForGender,
 } from "@/lib/db";
 import { createSessionForUser, SESSION_COOKIE_NAME, toPublicUser } from "@/lib/auth";
 import { hasProfanityInFields, PROFANITY_ERROR_KA } from "@/lib/profanity";
-
-const DEFAULT_AVATARS = [
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80",
-];
 
 export async function POST(req: NextRequest) {
   try {
@@ -70,8 +64,7 @@ export async function POST(req: NextRequest) {
       bioKa: bio || `${name}-ს სურვილების სია ✨`,
       bioEn: bio || `${name}'s Wishlist Profile ✨`,
       avatarUrl:
-        body.avatarUrl ||
-        DEFAULT_AVATARS[db.users.length % DEFAULT_AVATARS.length],
+        body.avatarUrl || getDefaultAvatarForGender(demo.gender),
       gender: demo.gender,
       age: demo.age,
       birthYear: demo.birthYear,

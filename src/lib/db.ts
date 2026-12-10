@@ -169,6 +169,31 @@ function cleanForFirestore<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
+const LEGACY_UNSPLASH_AVATARS = new Set([
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+  "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
+  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80",
+  "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80",
+  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80",
+]);
+
+export function getDefaultAvatarForGender(gender?: UserGender): string {
+  if (gender === "female") return "/avatars/meminda-female.svg";
+  if (gender === "male") return "/avatars/meminda-male.svg";
+  return "/avatars/meminda-coral.svg";
+}
+
+export function resolveUserAvatar(
+  avatarUrl?: string,
+  gender?: UserGender
+): string {
+  if (!avatarUrl || LEGACY_UNSPLASH_AVATARS.has(avatarUrl)) {
+    return getDefaultAvatarForGender(gender);
+  }
+  return avatarUrl;
+}
+
 function getInitialSeedData(): DatabaseSchema {
   const niniId = "user-nini";
   const giorgiId = "user-giorgi";
@@ -187,8 +212,7 @@ function getInitialSeedData(): DatabaseSchema {
         "დიზაინერი თბილისიდან ✨ აქ ნახავთ ჩემი დაბადების დღისა და ახალმოსახლეობის სურვილების სიებს!",
       bioEn:
         "Product Designer in Tbilisi ✨ Here are my birthday & housewarming wishlists!",
-      avatarUrl:
-        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+      avatarUrl: "/avatars/meminda-female.svg",
       createdAt: "2026-10-01T10:00:00.000Z",
     },
     {
@@ -202,8 +226,7 @@ function getInitialSeedData(): DatabaseSchema {
       birthYear: 2000,
       bioKa: "ტექნოლოგიების, ყავის და მთაში ლაშქრობის მოყვარული 🏔️☕",
       bioEn: "Tech, specialty coffee & mountain hiking enthusiast 🏔️☕",
-      avatarUrl:
-        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+      avatarUrl: "/avatars/meminda-male.svg",
       createdAt: "2026-10-02T10:00:00.000Z",
     },
   ];
@@ -270,13 +293,13 @@ function getInitialSeedData(): DatabaseSchema {
       wishlistId: "wl-nini-bday",
       ownerId: niniId,
       title: "Stanley Quencher H2.0 თერმო ჭიქა 1.18L (Rose Quartz)",
-      description: "ვარდისფერი ან კრემისფერი მოდელი Veli.store-დან.",
+      description: "ვარდისფერი ან კრემისფერი მოდელი Extra.ge-დან.",
       price: 159,
       imageUrl:
         "https://images.unsplash.com/photo-1570831739435-6601aa3fa4fb?auto=format&fit=crop&w=900&q=80",
-      productUrl: "https://veli.store",
-      storeName: "Veli.store",
-      storeDomain: "veli.store",
+      productUrl: "https://extra.ge",
+      storeName: "Extra.ge",
+      storeDomain: "extra.ge",
       category: "home",
       priority: "medium",
       reservation: {
@@ -374,9 +397,9 @@ function getInitialSeedData(): DatabaseSchema {
       price: 145,
       imageUrl:
         "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=900&q=80",
-      productUrl: "https://veli.store",
-      storeName: "Veli.store",
-      storeDomain: "veli.store",
+      productUrl: "https://extra.ge",
+      storeName: "Extra.ge",
+      storeDomain: "extra.ge",
       category: "home",
       priority: "medium",
       reservation: null,

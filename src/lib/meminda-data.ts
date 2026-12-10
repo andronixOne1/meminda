@@ -38,7 +38,7 @@ export const TRANSLATIONS = {
     howItWorksSub: "სამი მარტივი ნაბიჯი იდეალური საჩუქრებისთვის",
     step1Title: "1. დაამატე ნებისმიერი სურვილი",
     step1Desc:
-      "ჩასვი პროდუქტის ბმული (Amazon, Veli, Zoommer, Extra, Instagram) და საიტი თავად წამოიღებს ფოტოს და ფასს ლარში, ან ატვირთე ხელით.",
+      "ჩასვი პროდუქტის ბმული (Amazon, Zoommer, Extra, Lutecia, Instagram) და საიტი თავად წამოიღებს ფოტოს და ფასს ლარში, ან ატვირთე ხელით.",
     step2Title: "2. გაუზიარე მეგობრებს",
     step2Desc:
       "გააგზავნე შენი პირადი ბმული Messenger-ში, WhatsApp-ში ან ჩასვი Instagram-ის ბიოში დაბადების დღის, ქორწილის თუ ახალმოსახლეობის წინ.",
@@ -137,13 +137,13 @@ export const TRANSLATIONS = {
     tabByLink: "ბმულით (Auto-Fetch)",
     tabManual: "ხელით ატვირთვა",
     pasteUrlLabel:
-      "ჩასვით პროდუქტის ბმული (Amazon, Zoommer, Veli, Extra ან ნებისმიერი საიტი)",
+      "ჩასვით პროდუქტის ბმული (Amazon, Zoommer, Extra, Lutecia ან ნებისმიერი საიტი)",
     fetchBtn: "წამოღება",
     itemNameLabel: "ნივთის დასახელება *",
     itemNamePlaceholder: "მაგ: Dyson Airwrap ან ყავის აპარატი",
     itemPriceLabel: "ფასი (₾ - ლარი) *",
     itemStoreLabel: "მაღაზიის სახელი (არასავალდებულო)",
-    itemStorePlaceholder: "მაგ: Amazon, Veli.store, Zoommer...",
+    itemStorePlaceholder: "მაგ: Amazon, Zoommer, Extra, Lutecia...",
     itemCategoryLabel: "პროდუქტის კატეგორია",
     catTech: "📱 ტექნიკა & გაჯეტები",
     catBeauty: "💄 თავის მოვლა & სილამაზე",
@@ -216,7 +216,7 @@ export const TRANSLATIONS = {
     howItWorksSub: "Three simple steps for stress-free gifting",
     step1Title: "1. Add Any Wish Item",
     step1Desc:
-      "Paste a product link from Amazon, Veli, Zoommer, Extra, or Instagram to auto-fetch photo & GEL price, or upload manually.",
+      "Paste a product link from Amazon, Zoommer, Extra, Lutecia, or Instagram to auto-fetch photo & GEL price, or upload manually.",
     step2Title: "2. Share With Friends",
     step2Desc:
       "Send your personal link on Messenger, WhatsApp, or Instagram bio before your birthday, wedding, or housewarming.",
@@ -315,13 +315,13 @@ export const TRANSLATIONS = {
     tabByLink: "By Product Link",
     tabManual: "Manual Upload",
     pasteUrlLabel:
-      "Paste a link from Amazon, Zoommer, Veli, Extra, or any online store",
+      "Paste a link from Amazon, Zoommer, Extra, Lutecia, or any online store",
     fetchBtn: "Auto-Fill",
     itemNameLabel: "Product Name *",
     itemNamePlaceholder: "e.g., Dyson Airwrap or Espresso Machine",
     itemPriceLabel: "Price (GEL ₾) *",
     itemStoreLabel: "Store Name (Optional)",
-    itemStorePlaceholder: "e.g., Amazon, Veli.store, Zoommer...",
+    itemStorePlaceholder: "e.g., Amazon, Zoommer, Extra, Lutecia...",
     itemCategoryLabel: "Product Category",
     catTech: "📱 Tech & Gadgets",
     catBeauty: "💄 Beauty & Cosmetics",

@@ -68,13 +68,17 @@ const GUEST_TOKENS_STORAGE_KEY = "meminda_guest_cancel_tokens_v1";
 const USER_SESSION_CACHE_KEY = "meminda_cached_user_v1";
 
 const PRESET_AVATARS = [
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80",
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80",
+  "/avatars/meminda-female.svg",
+  "/avatars/meminda-male.svg",
+  "/avatars/meminda-coral.svg",
+  "/avatars/meminda-purple.svg",
+  "/avatars/meminda-mint.svg",
 ];
+
+const EMAIL_ACTION_SETTINGS = {
+  url: "https://meminda.ge",
+  handleCodeInApp: false,
+};
 
 type PriceRangeFilter = "all" | "under100" | "100to300" | "300to700" | "over700";
 type SortOption = "newest" | "priceAsc" | "priceDesc";
@@ -665,7 +669,7 @@ export default function MemindaApp() {
 
       if (!cred.user.emailVerified) {
         try {
-          await sendEmailVerification(cred.user);
+          await sendEmailVerification(cred.user, EMAIL_ACTION_SETTINGS);
         } catch {
           // Ignore rate limit if already sent recently
         }
@@ -746,7 +750,7 @@ export default function MemindaApp() {
         await updateProfile(cred.user, { displayName: regName.trim() });
       }
 
-      await sendEmailVerification(cred.user);
+      await sendEmailVerification(cred.user, EMAIL_ACTION_SETTINGS);
 
       setPendingVerification({
         email: regEmail.trim(),
@@ -860,7 +864,7 @@ export default function MemindaApp() {
     if (!fbUser) return;
     setIsResendingVerification(true);
     try {
-      await sendEmailVerification(fbUser);
+      await sendEmailVerification(fbUser, EMAIL_ACTION_SETTINGS);
       showToast(
         lang === "ka"
           ? `📧 დასადასტურებელი წერილი ხელახლა გაიგზავნა!`
@@ -1306,7 +1310,14 @@ export default function MemindaApp() {
             <div className="relative flex items-center">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 pointer-events-none" />
               <input
-                type="text"
+                type="search"
+                name="wishlist-header-search"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-form-type="other"
+                data-lpignore="true"
                 value={headerSearchQuery}
                 onFocus={() => setIsHeaderSearchOpen(true)}
                 onBlur={() => setTimeout(() => setIsHeaderSearchOpen(false), 180)}
@@ -1522,7 +1533,14 @@ export default function MemindaApp() {
             <div className="relative flex items-center mt-2">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 pointer-events-none" />
               <input
-                type="text"
+                type="search"
+                name="wishlist-mobile-search"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-form-type="other"
+                data-lpignore="true"
                 value={headerSearchQuery}
                 onChange={(e) => setHeaderSearchQuery(e.target.value)}
                 placeholder={t.searchUsersPlaceholder}
@@ -1763,7 +1781,6 @@ export default function MemindaApp() {
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {[
-                  "🛍️ Veli.store",
                   "📱 Zoommer.ge",
                   "🏠 Extra.ge",
                   "📦 Amazon.com (TBC ₾)",
@@ -1922,7 +1939,14 @@ export default function MemindaApp() {
               <div className="relative w-full md:w-80 lg:w-96">
                 <Search className="h-4 w-4 text-rose-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="text"
+                  type="search"
+                  name="wishlist-directory-search"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  data-form-type="other"
+                  data-lpignore="true"
                   value={userSearchQuery}
                   onChange={(e) => setUserSearchQuery(e.target.value)}
                   placeholder={t.searchUsersPlaceholder}
@@ -1942,8 +1966,11 @@ export default function MemindaApp() {
 
             {(() => {
               const q = userSearchQuery.trim().toLowerCase().replace(/^@/, "");
+              const nonEmptyWishlists = wishlists.filter((wl) =>
+                items.some((i) => i.wishlistId === wl.id)
+              );
               const filteredWishlists = q
-                ? wishlists.filter((wl) => {
+                ? nonEmptyWishlists.filter((wl) => {
                     const owner = users.find((u) => u.id === wl.ownerId);
                     return (
                       owner?.name.toLowerCase().includes(q) ||
@@ -1952,7 +1979,7 @@ export default function MemindaApp() {
                       wl.description?.toLowerCase().includes(q)
                     );
                   })
-                : wishlists;
+                : nonEmptyWishlists;
 
               if (filteredWishlists.length === 0) {
                 return (
@@ -3438,7 +3465,7 @@ export default function MemindaApp() {
                     value={urlInput}
                     onChange={(e) => setUrlInput(e.target.value)}
                     disabled={isScraping}
-                    placeholder="https://www.amazon.com/... ან https://veli.store/..."
+                    placeholder="https://www.amazon.com/... ან https://extra.ge/..."
                     className="flex-1 min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5A5F] disabled:opacity-60"
                   />
                   <button
@@ -4013,114 +4040,277 @@ export default function MemindaApp() {
             </div>
 
             {lang === "ka" ? (
-              <div className="mt-4 space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              <div className="mt-4 space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
                 <p>
-                  <strong>Meminda.ge („მემინდა“)</strong> იცავს მომხმარებელთა
-                  პერსონალურ მონაცემებს საქართველოს კანონის{" "}
-                  <em>„პერსონალურ მონაცემთა დაცვის შესახებ“</em> შესაბამისად.
+                  წინამდებარე მოხმარების წესები და კონფიდენციალურობის პოლიტიკა
+                  არეგულირებს პლატფორმა <strong>Meminda.ge („მემინდა“)</strong>-ს
+                  გამოყენებას და მომხმარებელთა პერსონალური მონაცემების დამუშავებას{" "}
+                  <strong>საქართველოს კანონმდებლობის</strong>, მათ შორის{" "}
+                  <em>„პერსონალურ მონაცემთა დაცვის შესახებ“</em> საქართველოს კანონის,{" "}
+                  <em>„ელექტრონული კომერციის შესახებ“</em> საქართველოს კანონისა და{" "}
+                  <em>საქართველოს სამოქალაქო კოდექსის</em> შესაბამისად.
+                  რეგისტრაციით ან პლატფორმით სარგებლობით თქვენ ადასტურებთ, რომ
+                  გაეცანით და ეთანხმებით წინამდებარე პირობებს.
                 </p>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-slate-900">
-                    1. რა მონაცემებს ვამუშავებთ
+                    1. პლატფორმის არსი და პასუხისმგებლობის გამიჯვნა
                   </h3>
                   <p>
-                    რეგისტრაციისა და სურვილების სიის შექმნისას ინახება: სახელი,
-                    მომხმარებლის სახელი (username), ელ-ფოსტა, სურვილების სიაში
-                    დამატებული პროდუქტების ბმულები/ფასები და (მხოლოდ 16+ წლის
-                    მომხმარებლებისთვის) ასაკი და სქესი.
+                    • <strong>Meminda.ge არ არის ონლაინ მაღაზია</strong>, გამყიდველი
+                    ან საგადახდო შუამავალი. პლატფორმა უზრუნველყოფს მხოლოდ
+                    სურვილების სიის შექმნის, გაზიარების და საჩუქრების დაჯავშნის
+                    უფასო ტექნიკურ სერვისს.
+                    <br />• სურვილების სიაში მითითებული გარე ბმულები ეკუთვნის
+                    დამოუკიდებელ მესამე პირებს (მაღაზიებს). Meminda.ge არ აგებს
+                    პასუხს გარე საიტებზე პროდუქტის ფასის ცვლილებაზე, მარაგზე,
+                    ხარისხზე, მიწოდებაზე, გარანტიაზე ან თანხის დაბრუნებაზე.
+                    <br />• უცხოური ვალუტიდან ლარში (₾) გადაყვანილი ფასები ატარებს
+                    მხოლოდ საინფორმაციო/სავარაუდო ხასიათს.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <h3 className="font-extrabold text-slate-900">
+                    2. დამუშავებისთვის პასუხისმგებელი პირი და მონაცემთა კატეგორიები
+                  </h3>
+                  <p>
+                    მონაცემთა დამუშავებისთვის პასუხისმგებელი პირია{" "}
+                    <strong>Meminda.ge</strong> (საკონტაქტო ელ-ფოსტა:{" "}
+                    <strong>info@meminda.ge</strong>).
+                    <br />• რეგისტრაციისა და სარგებლობისას მუშავდება: სახელი,
+                    მომხმარებლის სახელი (username), ელ-ფოსტის მისამართი, პროფილის
+                    ფოტო, მოკლე აღწერა (ბიო), სურვილების სიის ნივთები და ჯავშნის
+                    სტატუსები.
+                    <br />• <strong>მხოლოდ 16+ წლის მომხმარებლებისთვის:</strong>{" "}
+                    ასაკი და სქესი, მომხმარებლის თანხმობის საფუძველზე.
+                    <br />• ავტორიზაციისთვის გამოიყენება აუცილებელი ტექნიკური
+                    სესიის ქუქი-ფაილები (cookies) და ბრაუზერის ლოკალური მეხსიერება.
                   </p>
                 </div>
 
                 <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-emerald-950">
-                    2. 16 წლამდე არასრულწლოვანთა დაცვა 🔒
+                    3. 16 წლამდე არასრულწლოვანთა დაცვა (მუხლი 7) 🔒
                   </h3>
                   <p className="text-emerald-900">
-                    თუ მომხმარებელი 16 წლამდე ასაკისაა, პლატფორმა{" "}
-                    <strong>არ აგროვებს და არ ინახავს</strong> მის ასაკს, სქესს
-                    და ანალიტიკურ/სტატისტიკურ მონაცემებს.
+                    „პერსონალურ მონაცემთა დაცვის შესახებ“ საქართველოს კანონის
+                    შესაბამისად, თუ მომხმარებელი 16 წლამდე ასაკისაა, პლატფორმა{" "}
+                    <strong>არ აგროვებს და არ ინახავს</strong> მის ასაკს, სქესს და
+                    არანაირ ანალიტიკურ თუ სტატისტიკურ მონაცემებს. 16 წლამდე პირთა
+                    მიერ ანგარიშის შექმნა დასაშვებია მხოლოდ მშობლის ან კანონიერი
+                    წარმომადგენლის თანხმობით.
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-slate-900">
-                    3. რისთვის გამოიყენება მონაცემები
+                    4. დამუშავების მიზანი, სამართლებრივი საფუძველი და საჯაროობა
                   </h3>
                   <p>
-                    • თქვენი სურვილების სიის გამოსაჩენად და მეგობრების მიერ
-                    საჩუქრების დასაჯავშნად.
-                    <br />• <strong>ანონიმიზებული სტატისტიკური ანალიტიკისთვის</strong>{" "}
-                    (მაგ: რომელი კატეგორიის საჩუქრები ან მაღაზიებია ყველაზე
-                    პოპულარული). თქვენი პერსონალური მონაცემები (ელ-ფოსტა,
-                    სახელი) არასოდეს გადაეცემა მესამე პირებს.
+                    • <strong>მიზანი და საფუძველი:</strong> სერვისის გაწევა
+                    (ხელშეკრულების შესრულება) და მომხმარებლის თანხმობა.
+                    <br />• <strong>საჯარო სიები:</strong> სურვილების სიები
+                    საჯაროდ ხელმისაწვდომია ბმულით და საიტის ძიებით, რათა
+                    მეგობრებმა შეძლონ საჩუქრების ნახვა და დაჯავშნა. გთხოვთ,
+                    სურვილების აღწერაში არ მიუთითოთ კონფიდენციალური ინფორმაცია
+                    (პირადი ნომერი, მისამართი, საბანკო რეკვიზიტები).
+                    <br />• <strong>ანონიმიზებული სტატისტიკა:</strong> Meminda.ge
+                    უფლებამოსილია გამოიყენოს სრულად ანონიმიზებული, აგრეგირებული
+                    სტატისტიკური მონაცემები (მაგ: პოპულარული კატეგორიები და
+                    საშუალო ფასები), საიდანაც კონკრეტული ფიზიკური პირის
+                    იდენტიფიცირება შეუძლებელია. თქვენი პირადი მონაცემები
+                    (ელ-ფოსტა, სახელი) არასოდეს იყიდება და არ გადაეცემა მესამე
+                    პირებს მარკეტინგული მიზნით.
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-slate-900">
-                    4. მონაცემთა წაშლის უფლება
+                    5. მონაცემთა სუბიექტის უფლებები და შენახვის ვადა
                   </h3>
                   <p>
-                    თქვენ ნებისმიერ დროს შეგიძლიათ წაშალოთ თქვენი ანგარიში და
-                    პერსონალური მონაცემები პირდაპირ{" "}
-                    <strong>პროფილის პარამეტრებიდან („ანგარიშის წაშლა“)</strong>.
+                    საქართველოს კანონმდებლობით თქვენ გაქვთ უფლება:
+                    <br />• მოითხოვოთ ინფორმაცია თქვენ შესახებ დამუშავებული
+                    მონაცემების თაობაზე (წვდომის და ასლის მიღების უფლება);
+                    <br />• გაასწოროთ, განაახლოთ ან შეავსოთ მონაცემები პირდაპირ
+                    პროფილის პარამეტრებში;
+                    <br />• ნებისმიერ დროს გამოიხმოთ თანხმობა და სამუდამოდ წაშალოთ
+                    თქვენი ანგარიში და პერსონალური მონაცემები{" "}
+                    <strong>პროფილის პარამეტრებიდან („ანგარიშის წაშლა“)</strong>;
+                    <br />• მოითხოვოთ დამუშავების შეზღუდვა ან მონაცემთა
+                    პორტირება;
+                    <br />• უფლებების დარღვევის შემთხვევაში მიმართოთ{" "}
+                    <strong>
+                      პერსონალურ მონაცემთა დაცვის სამსახურს (pdps.ge)
+                    </strong>{" "}
+                    ან საქართველოს სასამართლოს.
+                    <br />• მონაცემები ინახება ანგარიშის აქტიურობის პერიოდში და
+                    იშლება ანგარიშის გაუქმებისთანავე. მონაცემთა უსაფრთხო
+                    შენახვისთვის გამოიყენება Firebase / Google Cloud და Vercel
+                    ინფრასტრუქტურა.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <h3 className="font-extrabold text-slate-900">
+                    6. ქცევის წესები, აკრძალული კონტენტი და ინტელექტუალური საკუთრება
+                  </h3>
+                  <p>
+                    • აკრძალულია უცენზურო/შეურაცხმყოფელი ლექსიკის, სიძულვილის
+                    ენის, სპამის, სხვისი ვინაობის მითვისების ან საქართველოს
+                    კანონმდებლობით აკრძალული ნივთების/ბმულების განთავსება.
+                    პლატფორმა იტოვებს უფლებას წაშალოს დამრღვევი კონტენტი ან
+                    შეზღუდოს ანგარიში.
+                    <br />• Meminda.ge-ს დიზაინი, ლოგო („მემინდა“), კოდი და
+                    სასაქონლო ნიშნები დაცულია საქართველოს კანონით „საავტორო და
+                    მომიჯნავე უფლებების შესახებ“.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <h3 className="font-extrabold text-slate-900">
+                    7. მოქმედი სამართალი, დავების გადაწყვეტა და კონტაქტი
+                  </h3>
+                  <p>
+                    წინამდებარე წესები რეგულირდება{" "}
+                    <strong>საქართველოს კანონმდებლობით</strong>. ნებისმიერი დავა
+                    გადაწყდება მოლაპარაკების გზით, ხოლო შეუთანხმებლობის
+                    შემთხვევაში — <strong>საქართველოს საერთო სასამართლოებში</strong>.
+                    პლატფორმას უფლება აქვს განაახლოს წესები საიტზე გამოქვეყნების
+                    გზით. კითხვებისა და მოთხოვნებისთვის დაგვიკავშირდით:{" "}
+                    <strong>info@meminda.ge</strong>.
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              <div className="mt-4 space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
                 <p>
-                  <strong>Meminda.ge</strong> processes personal data in full
-                  compliance with the{" "}
-                  <em>Law of Georgia on Personal Data Protection</em>.
+                  These Terms of Use and Privacy Policy govern your use of{" "}
+                  <strong>Meminda.ge</strong> and the processing of personal data
+                  in full compliance with the <strong>Laws of Georgia</strong>,
+                  including the{" "}
+                  <em>Law of Georgia on Personal Data Protection</em>, the{" "}
+                  <em>Law of Georgia on Electronic Commerce</em>, and the{" "}
+                  <em>Civil Code of Georgia</em>. By registering or using the
+                  platform, you agree to these terms.
                 </p>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-slate-900">
-                    1. Data We Collect
+                    1. Nature of Platform &amp; Non-Seller Disclaimer
                   </h3>
                   <p>
-                    When you register and create wishlists, we store your name,
-                    username, email address, wishlist items, and (Strictly for
-                    users aged 16+) age and gender.
+                    • <strong>Meminda.ge is NOT an online store</strong>,
+                    merchant, or payment processor. It provides a free technical
+                    service solely for creating, sharing, and reserving items on
+                    personal wishlists.
+                    <br />• External product links lead to independent third-party
+                    retailers. Meminda.ge is not responsible for product
+                    availability, pricing changes, shipping, warranty, or returns
+                    at third-party stores.
+                    <br />• Foreign currency prices converted to GEL (₾) are
+                    indicative estimates only.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <h3 className="font-extrabold text-slate-900">
+                    2. Data Controller &amp; Categories of Data
+                  </h3>
+                  <p>
+                    Data Controller: <strong>Meminda.ge</strong> (Contact:{" "}
+                    <strong>info@meminda.ge</strong>).
+                    <br />• We process account details (name, username, email,
+                    avatar, bio), wishlist items, and gift reservation statuses.
+                    <br />• <strong>Strictly for users aged 16+:</strong> age and
+                    gender, processed based on your explicit consent.
+                    <br />• Essential session cookies and browser storage are used
+                    strictly to keep you signed in and manage guest reservation
+                    tokens.
                   </p>
                 </div>
 
                 <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-emerald-950">
-                    2. Protection for Users Under 16 🔒
+                    3. Protection for Users Under 16 (Article 7) 🔒
                   </h3>
                   <p className="text-emerald-900">
-                    For users under the age of 16, Meminda{" "}
-                    <strong>does not collect or store</strong> age, gender, or
-                    any statistical/analytics tracking events.
+                    In accordance with Georgian Personal Data Protection Law, for
+                    users under the age of 16, Meminda.ge{" "}
+                    <strong>does not collect or store</strong> age, gender, or any
+                    statistical/analytics tracking events. Users under 16 must
+                    have parental or legal guardian consent to create an account.
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-slate-900">
-                    3. How Data Is Used
+                    4. Purpose, Public Visibility &amp; Anonymized Analytics
                   </h3>
                   <p>
-                    • To display your public wishlists so friends can reserve
-                    gifts.
-                    <br />• To generate{" "}
-                    <strong>anonymized, aggregated statistics</strong> (such as
-                    popular gift categories and linked stores). Your personal
-                    identifiers (name, email) are never sold or shared with
-                    third parties.
+                    • Data is processed to provide the wishlist service (contract
+                    performance) and based on your consent.
+                    <br />• Public wishlists are visible via link and site search
+                    so friends can view and reserve gifts. Please do not include
+                    sensitive personal data (ID numbers, home addresses, bank
+                    details) in public wish descriptions.
+                    <br />• Meminda.ge may compile fully{" "}
+                    <strong>anonymized, aggregated statistics</strong> (e.g.,
+                    popular gift categories and average price ranges) where no
+                    individual can be identified. Your personal identifiers (name,
+                    email) are never sold or shared with third parties for
+                    marketing.
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
                   <h3 className="font-extrabold text-slate-900">
-                    4. Right to Delete Your Account
+                    5. Your Rights Under Georgian Law &amp; Retention
                   </h3>
                   <p>
-                    You can permanently delete your account, wishlists, and
-                    personal data at any time from{" "}
+                    You have the right to access and receive a copy of your data,
+                    rectify or update it in Profile Settings, restrict processing,
+                    request data portability, withdraw consent, and permanently
+                    delete your account and personal data at any time via{" "}
                     <strong>Profile Settings (&ldquo;Delete Account&rdquo;)</strong>.
+                    You also have the right to lodge a complaint with the{" "}
+                    <strong>
+                      Personal Data Protection Service of Georgia (pdps.ge)
+                    </strong>{" "}
+                    or the Courts of Georgia. Data is stored securely on Firebase
+                    / Google Cloud and Vercel infrastructure for the lifetime of
+                    your account.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <h3 className="font-extrabold text-slate-900">
+                    6. User Conduct, Moderation &amp; Intellectual Property
+                  </h3>
+                  <p>
+                    • Offensive/profane language, hate speech, impersonation,
+                    spam, or illegal items/links are strictly prohibited. We
+                    reserve the right to moderate or remove violating content or
+                    accounts.
+                    <br />• All Meminda.ge branding, logos, design, and software
+                    are protected under the Georgian Law on Copyright and Related
+                    Rights.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                  <h3 className="font-extrabold text-slate-900">
+                    7. Governing Law, Disputes &amp; Contact
+                  </h3>
+                  <p>
+                    These terms are governed by the{" "}
+                    <strong>Laws of Georgia</strong>. Any unresolved disputes
+                    shall be settled in the{" "}
+                    <strong>Common Courts of Georgia</strong>. For any questions
+                    or data protection requests, contact us at{" "}
+                    <strong>info@meminda.ge</strong>.
                   </p>
                 </div>
               </div>

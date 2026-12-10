@@ -7,6 +7,7 @@ import {
   hashPassword,
   sanitizeUserDemographics,
   logAnalyticsEvent,
+  getDefaultAvatarForGender,
 } from "@/lib/db";
 import { getCurrentUser, toPublicUser, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { hasProfanityInFields, PROFANITY_ERROR_KA } from "@/lib/profanity";
@@ -112,16 +113,31 @@ export async function PUT(req: NextRequest) {
           : user.age;
 
       const demo = sanitizeUserDemographics(effectiveGender, effectiveAge);
+      const isUsingDefaultAvatar =
+        !user.avatarUrl ||
+        user.avatarUrl.includes("unsplash.com") ||
+        user.avatarUrl.startsWith("/avatars/meminda-");
+      const userExplicitlyChangedAvatar =
+        typeof body.avatarUrl === "string" &&
+        body.avatarUrl.trim() &&
+        body.avatarUrl.trim() !== user.avatarUrl;
+
       if (demo.isMinorUnder16) {
         user.isMinorUnder16 = true;
         user.gender = undefined;
         user.age = undefined;
         user.birthYear = undefined;
+        if (isUsingDefaultAvatar && !userExplicitlyChangedAvatar) {
+          user.avatarUrl = getDefaultAvatarForGender(undefined);
+        }
       } else {
         user.isMinorUnder16 = undefined;
         user.gender = demo.gender;
         user.age = demo.age;
         user.birthYear = demo.birthYear;
+        if (isUsingDefaultAvatar && !userExplicitlyChangedAvatar) {
+          user.avatarUrl = getDefaultAvatarForGender(demo.gender);
+        }
       }
     }
 

@@ -227,7 +227,6 @@ function extractMeta(html: string, property: string): string | null {
 function detectDefaultCurrencyByDomain(hostname: string): string {
   if (
     hostname.endsWith(".ge") ||
-    hostname.includes("veli.store") ||
     hostname.includes("zoommer") ||
     hostname.includes("extra") ||
     hostname.includes("alta") ||
@@ -494,7 +493,7 @@ function extractFromJsonLd(html: string, baseUrl: string) {
 }
 
 /**
- * Layer 2: Next.js __NEXT_DATA__ Extractor (Zoommer.ge, Veli.store, etc.)
+ * Layer 2: Next.js __NEXT_DATA__ Extractor (Zoommer.ge, etc.)
  */
 function extractFromNextData(html: string, baseUrl: string) {
   const result: {
@@ -1033,7 +1032,7 @@ async function scrapeViaJinaReader(
 }
 
 /**
- * Layer 6: Smart Recovery for Cloudflare-Blocked Stores (alta.ge, veli.store, vendoo.ge, etc.)
+ * Layer 6: Smart Recovery for Cloudflare-Blocked Stores (alta.ge, vendoo.ge, etc.)
  * Uses DuckDuckGo Search + Bing Image Search + Extra.ge SSR Catalog Cross-Lookup (for Georgian stores).
  */
 async function resolveCloudflareBlockedProduct(
@@ -1213,7 +1212,6 @@ export async function POST(req: NextRequest) {
       hostname === "amzn.to";
     const isGeorgianStore =
       hostname.endsWith(".ge") ||
-      hostname.includes("veli.store") ||
       hostname.includes("zoommer") ||
       hostname.includes("extra") ||
       hostname.includes("alta") ||
@@ -1345,7 +1343,7 @@ export async function POST(req: NextRequest) {
       .replace(/^Amazon\.[a-z.]+\s*:\s*/i, "")
       .replace(/^საუკეთესო ფასი\s*[│|-]\s*/i, "")
       .replace(
-        /\s*[│|-]\s*(?:Zoommer|Veli\.store|Extra\.ge|Alta\.ge|alta\.ge|Amazon|eBay|Etsy|Zara).*$/i,
+        /\s*[│|-]\s*(?:Zoommer|Extra\.ge|Alta\.ge|alta\.ge|Amazon|eBay|Etsy|Zara).*$/i,
         ""
       )
       .trim();
