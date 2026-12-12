@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
         description || "აირჩიეთ და დაჯავშნეთ სასურველი საჩუქარი სიიდან 🎁",
       occasion,
       eventDate,
-      isPublic: true,
+      isPublic: body.isPublic !== false,
       createdAt: new Date().toISOString(),
     };
 
@@ -102,5 +102,39 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ wishlist: newWishlist });
   } catch {
     return NextResponse.json({ error: "Failed to create wishlist" }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const currentUser = await getCurrentUser();
+  if (!currentUser) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json();
+    const wishlistId = body.wishlistId;
+    if (!wishlistId || typeof body.isPublic !== "boolean") {
+      return NextResponse.json(
+        { error: "wishlistId and boolean isPublic are required" },
+        { status: 400 }
+      );
+    }
+
+    const db = await readDb();
+    const wl = db.wishlists.find((w) => w.id === wishlistId);
+    if (!wl || wl.ownerId !== currentUser.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    wl.isPublic = body.isPublic;
+    await updateWishlistInDb(wl);
+
+    return NextResponse.json({ ok: true, wishlist: wl });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to update wishlist visibility" },
+      { status: 500 }
+    );
   }
 }

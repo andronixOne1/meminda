@@ -166,6 +166,8 @@ export default function MemindaApp() {
   const [wlDesc, setWlDesc] = useState("");
   const [wlOccasion, setWlOccasion] = useState<WishlistRecord["occasion"]>("birthday");
   const [wlDate, setWlDate] = useState("");
+  const [wlIsPublic, setWlIsPublic] = useState(true);
+  const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
 
   // Add Wish Item Form State
   const [addTab, setAddTab] = useState<"link" | "manual">("link");
@@ -1050,6 +1052,7 @@ export default function MemindaApp() {
         description: wlDesc,
         occasion: wlOccasion,
         eventDate: wlDate || undefined,
+        isPublic: wlIsPublic,
       }),
     });
     const data = await res.json();
@@ -1058,12 +1061,48 @@ export default function MemindaApp() {
       setWlTitle("");
       setWlDesc("");
       setWlDate("");
+      setWlIsPublic(true);
       await fetchAllData(currentUser?.id, data.wishlist.id, true);
       showToast(
         lang === "ka"
           ? "✨ ახალი სურვილების სია შეიქმნა!"
           : "✨ New wishlist created!"
       );
+    }
+  };
+
+  // Toggle Wishlist Public / Hidden (Link-Only) Visibility
+  const handleToggleWishlistVisibility = async (wl: WishlistRecord) => {
+    if (!currentUser || isTogglingVisibility) return;
+    const nextIsPublic = wl.isPublic === false;
+    setIsTogglingVisibility(true);
+    try {
+      const res = await fetch("/api/wishlists", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wishlistId: wl.id,
+          isPublic: nextIsPublic,
+        }),
+      });
+      if (res.ok) {
+        setWishlists((prev) =>
+          prev.map((w) =>
+            w.id === wl.id ? { ...w, isPublic: nextIsPublic } : w
+          )
+        );
+        showToast(
+          nextIsPublic
+            ? lang === "ka"
+              ? "👁️ სია ახლა საჯაროა და გამოჩნდება მთავარ გვერდზე"
+              : "👁️ Wishlist is now public and visible on the front page"
+            : lang === "ka"
+            ? "🔒 სია დაიმალა მთავარი გვერდიდან — გაზიარება მხოლოდ ბმულით!"
+            : "🔒 Wishlist hidden from front page — accessible by link only!"
+        );
+      }
+    } finally {
+      setIsTogglingVisibility(false);
     }
   };
 
@@ -2021,11 +2060,13 @@ export default function MemindaApp() {
 
             {(() => {
               const q = userSearchQuery.trim().toLowerCase().replace(/^@/, "");
-              const nonEmptyWishlists = wishlists.filter((wl) =>
-                items.some((i) => i.wishlistId === wl.id)
+              const publicNonEmptyWishlists = wishlists.filter(
+                (wl) =>
+                  wl.isPublic !== false &&
+                  items.some((i) => i.wishlistId === wl.id)
               );
               const filteredWishlists = q
-                ? nonEmptyWishlists.filter((wl) => {
+                ? publicNonEmptyWishlists.filter((wl) => {
                     const owner = users.find((u) => u.id === wl.ownerId);
                     return (
                       owner?.name.toLowerCase().includes(q) ||
@@ -2034,7 +2075,7 @@ export default function MemindaApp() {
                       wl.description?.toLowerCase().includes(q)
                     );
                   })
-                : nonEmptyWishlists;
+                : publicNonEmptyWishlists;
 
               if (filteredWishlists.length === 0) {
                 return (
@@ -2196,6 +2237,38 @@ export default function MemindaApp() {
                           {occasionBadge(activeWishlist.occasion)}
                         </span>
                       )}
+                      {isViewingOwnWishlist && activeWishlist && (
+                        <button
+                          type="button"
+                          disabled={isTogglingVisibility}
+                          onClick={() => handleToggleWishlistVisibility(activeWishlist)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-xs transition cursor-pointer disabled:opacity-60 ${
+                            activeWishlist.isPublic === false
+                              ? "bg-slate-900 text-[#FFE066] hover:bg-slate-800 border border-[#FFE066]/40"
+                              : "bg-white/25 hover:bg-white/35 text-white border border-white/40 backdrop-blur-xs"
+                          }`}
+                        >
+                          {activeWishlist.isPublic === false ? (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              <span>
+                                {lang === "ka"
+                                  ? "დამალულია (მხოლოდ ბმულით) • გამოჩენა"
+                                  : "Hidden (Link Only) • Make Public"}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>
+                                {lang === "ka"
+                                  ? "საჯარო სია • დამალვა მთავარიდან"
+                                  : "Public List • Hide from Home"}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
 
                     <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight leading-snug drop-shadow-2xs">
@@ -2270,6 +2343,9 @@ export default function MemindaApp() {
                         : "bg-white/20 text-white hover:bg-white/30"
                     }`}
                   >
+                    {wl.isPublic === false && (
+                      <EyeOff className="h-3 w-3 shrink-0 opacity-85" />
+                    )}
                     <span>{wl.title}</span>
                     {wl.eventDate && (
                       <span className="text-[10px] opacity-80 hidden sm:inline-flex items-center gap-1">
@@ -3545,6 +3621,28 @@ export default function MemindaApp() {
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
+
+              <label className="flex items-start gap-3 rounded-2xl bg-slate-50 border border-slate-200 p-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={!wlIsPublic}
+                  onChange={(e) => setWlIsPublic(!e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                />
+                <div className="text-xs leading-snug">
+                  <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <EyeOff className="h-3.5 w-3.5 text-slate-600" />
+                    {lang === "ka"
+                      ? "დამალე მთავარი გვერდიდან (მხოლოდ ბმულით)"
+                      : "Hide from front page (link-only)"}
+                  </span>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    {lang === "ka"
+                      ? "სია არ გამოჩნდება მთავარ გვერდზე — ნახვას შეძლებენ მხოლოდ ისინი, ვისაც ბმულს გაუგზავნით."
+                      : "Won't appear on the main page — only people you share your link with can view it."}
+                  </span>
+                </div>
+              </label>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
