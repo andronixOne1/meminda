@@ -112,7 +112,9 @@ export default function MemindaApp() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Modals State
-  const [authModalMode, setAuthModalMode] = useState<"login" | "register" | null>(null);
+  const [authModalMode, setAuthModalMode] = useState<"login" | "register" | "reset" | null>(null);
+  const [resetEmailInput, setResetEmailInput] = useState("");
+  const [resetSuccessEmail, setResetSuccessEmail] = useState<string | null>(null);
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
   const [isNewWishlistModalOpen, setIsNewWishlistModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
@@ -881,30 +883,83 @@ export default function MemindaApp() {
     }
   };
 
+  // Open dedicated Password Reset screen inside Auth Modal
+  const openForgotPasswordMode = () => {
+    setAuthError(null);
+    setResetSuccessEmail(null);
+    const trimmed = authIdentifier.trim();
+    if (trimmed.includes("@")) {
+      setResetEmailInput(trimmed);
+    } else if (trimmed) {
+      const matched = users.find(
+        (u) => u.username.toLowerCase() === trimmed.toLowerCase()
+      );
+      setResetEmailInput(matched?.email || "");
+    } else {
+      setResetEmailInput("");
+    }
+    setAuthModalMode("reset");
+  };
+
   // Password Reset Email via Firebase Auth
-  const handleForgotPassword = async () => {
-    const email = authIdentifier.trim();
-    if (!email || !email.includes("@")) {
+  const handleSendPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setResetSuccessEmail(null);
+
+    const rawInput = resetEmailInput.trim();
+    const targetEmail = rawInput.includes("@")
+      ? rawInput
+      : users.find((u) => u.username.toLowerCase() === rawInput.toLowerCase())
+          ?.email || "";
+
+    if (!targetEmail || !targetEmail.includes("@")) {
       setAuthError(
         lang === "ka"
-          ? "პაროლის აღსადგენად გთხოვთ ჩაწეროთ თქვენი ელ-ფოსტა ზემოთ ველში"
-          : "Please enter your email address above to receive a password reset link"
+          ? "გთხოვთ შეიყვანოთ სწორი ელ-ფოსტის მისამართი"
+          : "Please enter a valid email address"
       );
       return;
     }
+
+    setIsSubmittingAuth(true);
     try {
-      await sendPasswordResetEmail(auth, email);
+      await sendPasswordResetEmail(auth, targetEmail, EMAIL_ACTION_SETTINGS);
+      setResetSuccessEmail(targetEmail);
       showToast(
         lang === "ka"
-          ? `📧 პაროლის აღდგენის ბმული გაიგზავნა: ${email}`
-          : `📧 Password reset email sent to ${email}`
+          ? `📧 პაროლის აღდგენის ბმული გაიგზავნა: ${targetEmail}`
+          : `📧 Password reset link sent to ${targetEmail}`
       );
-    } catch {
-      setAuthError(
-        lang === "ka"
-          ? "პაროლის აღდგენის წერილის გაგზავნა ვერ მოხერხდა"
-          : "Could not send password reset email"
-      );
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || "";
+      if (code === "auth/invalid-email") {
+        setAuthError(
+          lang === "ka"
+            ? "ელ-ფოსტის ფორმატი არასწორია"
+            : "Invalid email format"
+        );
+      } else if (code === "auth/too-many-requests") {
+        setAuthError(
+          lang === "ka"
+            ? "ძალიან ბევრი მცდელობაა. გთხოვთ სცადოთ რამდენიმე წუთში."
+            : "Too many requests. Please try again in a few minutes."
+        );
+      } else if (code === "auth/user-not-found") {
+        setAuthError(
+          lang === "ka"
+            ? "ამ ელ-ფოსტით ანგარიში ვერ მოიძებნა"
+            : "No account found with this email address"
+        );
+      } else {
+        setAuthError(
+          lang === "ka"
+            ? `პაროლის აღდგენის წერილის გაგზავნა ვერ მოხერხდა (${code || "შეცდომა"})`
+            : `Could not send password reset email (${code || "error"})`
+        );
+      }
+    } finally {
+      setIsSubmittingAuth(false);
     }
   };
 
@@ -1272,7 +1327,7 @@ export default function MemindaApp() {
     <div className="min-h-screen bg-[#FFFDF9] text-slate-900 pb-20">
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#FF5A5F] to-[#FF7A45] px-4 py-3.5 text-xs sm:text-sm font-bold text-white shadow-2xl border border-white/25">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[100] flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#FF5A5F] to-[#FF7A45] px-4 py-3.5 text-xs sm:text-sm font-bold text-white shadow-2xl border border-white/25">
           <Sparkles className="h-4 w-4 text-[#FFE066] shrink-0" />
           <span className="truncate">{toastMessage}</span>
         </div>
@@ -2565,6 +2620,13 @@ export default function MemindaApp() {
                         : "Confirm Your Email"}
                     </span>
                   </>
+                ) : authModalMode === "reset" ? (
+                  <>
+                    <Lock className="h-5 w-5 text-[#FF5A5F]" />
+                    <span>
+                      {lang === "ka" ? "პაროლის აღდგენა" : "Reset Password"}
+                    </span>
+                  </>
                 ) : authModalMode === "login" ? (
                   <>
                     <LogIn className="h-5 w-5 text-rose-600" />
@@ -2581,6 +2643,8 @@ export default function MemindaApp() {
                 onClick={() => {
                   setAuthModalMode(null);
                   setPendingVerification(null);
+                  setResetSuccessEmail(null);
+                  setAuthError(null);
                 }}
                 className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
               >
@@ -2588,7 +2652,101 @@ export default function MemindaApp() {
               </button>
             </div>
 
-            {pendingVerification ? (
+            {authModalMode === "reset" ? (
+              <div className="mt-4 space-y-4">
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {lang === "ka"
+                    ? "შეიყვანეთ თქვენი რეგისტრირებული ელ-ფოსტის მისამართი და გამოგიგზავნით პაროლის აღდგენის ბმულს."
+                    : "Enter your registered email address and we'll send you a link to reset your password."}
+                </p>
+
+                {authError && (
+                  <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
+                    {authError}
+                  </div>
+                )}
+
+                {resetSuccessEmail ? (
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-center space-y-2.5">
+                    <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
+                    <p className="text-xs sm:text-sm font-extrabold text-emerald-950">
+                      {lang === "ka"
+                        ? "პაროლის აღდგენის ბმული გაიგზავნა!"
+                        : "Password reset link sent!"}
+                    </p>
+                    <p className="text-xs text-emerald-900 leading-relaxed">
+                      {lang === "ka" ? (
+                        <>
+                          შეამოწმეთ <strong>{resetSuccessEmail}</strong> (ასევე
+                          შეამოწმეთ <strong>Spam</strong> საქაღალდე) და გადადით
+                          წერილში მოცემულ ბმულზე.
+                        </>
+                      ) : (
+                        <>
+                          Check <strong>{resetSuccessEmail}</strong> (including
+                          your <strong>Spam</strong> folder) and click the reset
+                          link.
+                        </>
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetSuccessEmail(null);
+                        setAuthError(null);
+                        setAuthModalMode("login");
+                      }}
+                      className="mt-2 w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white py-2.5 text-xs sm:text-sm font-bold transition cursor-pointer"
+                    >
+                      {lang === "ka" ? "შესვლაზე დაბრუნება" : "Back to Sign In"}
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSendPasswordReset} className="space-y-3.5">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {t.authEmailLabel}
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        autoFocus
+                        value={resetEmailInput}
+                        onChange={(e) => setResetEmailInput(e.target.value)}
+                        placeholder="you@gmail.com"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmittingAuth}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF5A5F] to-[#FF7A45] hover:from-[#FF4248] hover:to-[#FF662A] text-white py-3 text-sm font-bold shadow-md transition cursor-pointer disabled:opacity-60"
+                    >
+                      {isSubmittingAuth && (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      )}
+                      <span>
+                        {lang === "ka"
+                          ? "აღდგენის ბმულის გაგზავნა"
+                          : "Send Reset Link"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError(null);
+                        setAuthModalMode("login");
+                      }}
+                      className="w-full rounded-xl py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer"
+                    >
+                      {lang === "ka" ? "← შესვლაზე დაბრუნება" : "← Back to Sign In"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : pendingVerification ? (
               <div className="mt-5 space-y-4">
                 <div className="rounded-2xl bg-orange-50/90 border border-orange-200/80 p-4 text-center">
                   <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#FF5A5F] to-[#FF7A45] text-white flex items-center justify-center mx-auto mb-3 shadow-sm">
@@ -2779,7 +2937,7 @@ export default function MemindaApp() {
                         </label>
                         <button
                           type="button"
-                          onClick={handleForgotPassword}
+                          onClick={openForgotPasswordMode}
                           className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                         >
                           {lang === "ka"
