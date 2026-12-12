@@ -1197,6 +1197,94 @@ async function resolveCloudflareBlockedProduct(
   return result;
 }
 
+function extractFirstUrlFromText(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/https?:\/\/[^\s<>"']+/i);
+  if (match?.[0]) {
+    return match[0].replace(/[),.;!?]+$/, "");
+  }
+  return trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
+}
+
+function isShortlinkHost(hostname: string): boolean {
+  return (
+    hostname === "a.co" ||
+    hostname === "amzn.to" ||
+    hostname === "amzn.eu" ||
+    hostname === "amzn.asia" ||
+    hostname === "amzn.in" ||
+    hostname === "amzn.com" ||
+    hostname === "bit.ly" ||
+    hostname === "tinyurl.com" ||
+    hostname === "t.co"
+  );
+}
+
+/**
+ * Resolves Amazon mobile shortlinks (a.co/d/..., amzn.to/..., amzn.eu/d/..., amzn.asia/d/...)
+ * and other URL shorteners by following HTTP 301/302 Location headers before scraping.
+ */
+async function resolveShortUrl(startUrl: string): Promise<string> {
+  let currentUrl = startUrl;
+  const headers = {
+    "User-Agent":
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+  };
+
+  for (let hop = 0; hop < 6; hop++) {
+    try {
+      const res = await fetch(currentUrl, {
+        method: "GET",
+        redirect: "manual",
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
+
+      const location = res.headers.get("location");
+      if (location && res.status >= 300 && res.status < 400) {
+        const nextUrl = new URL(location, currentUrl).toString();
+        currentUrl = nextUrl;
+        const nextHost = new URL(currentUrl).hostname
+          .replace(/^www\./, "")
+          .toLowerCase();
+        // Stop early once we land on a full Amazon product URL containing an ASIN
+        if (
+          nextHost.includes("amazon.") &&
+          /\/(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(currentUrl)
+        ) {
+          return currentUrl;
+        }
+        continue;
+      }
+
+      // Check for HTML meta-refresh or canonical link if shortener returned 200
+      if (res.ok) {
+        const text = await res.text();
+        const metaRefresh = text.match(
+          /<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"'\s>]+)/i
+        )?.[1];
+        if (metaRefresh) {
+          currentUrl = new URL(decodeHtmlEntities(metaRefresh), currentUrl).toString();
+          continue;
+        }
+        const canonical = text.match(
+          /<link[^>]+rel=["']canonical["'][^>]+href=["'](https?:\/\/[^"']+)["']/i
+        )?.[1];
+        if (canonical && canonical.includes("amazon.")) {
+          return canonical;
+        }
+      }
+      break;
+    } catch {
+      break;
+    }
+  }
+
+  return currentUrl;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { url } = await req.json();
@@ -1204,12 +1292,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
     }
 
-    const parsedUrl = new URL(url.startsWith("http") ? url : `https://${url}`);
-    const hostname = parsedUrl.hostname.replace(/^www\./, "").toLowerCase();
+    const extractedUrl = extractFirstUrlFromText(url);
+    let parsedUrl = new URL(extractedUrl);
+    let hostname = parsedUrl.hostname.replace(/^www\./, "").toLowerCase();
+
+    if (isShortlinkHost(hostname)) {
+      const expandedUrl = await resolveShortUrl(parsedUrl.toString());
+      try {
+        parsedUrl = new URL(expandedUrl);
+        hostname = parsedUrl.hostname.replace(/^www\./, "").toLowerCase();
+      } catch {
+        // Keep original parsedUrl if expanded URL is malformed
+      }
+    }
+
     const isAmazon =
       hostname.includes("amazon.") ||
       hostname === "a.co" ||
-      hostname === "amzn.to";
+      hostname === "amzn.to" ||
+      hostname === "amzn.eu" ||
+      hostname === "amzn.asia" ||
+      hostname === "amzn.in" ||
+      hostname === "amzn.com";
     const isGeorgianStore =
       hostname.endsWith(".ge") ||
       hostname.includes("zoommer") ||
@@ -1395,6 +1499,7 @@ export async function POST(req: NextRequest) {
       store: storeDisplay,
       storeDomain: hostname,
       category: inferredCategory,
+      resolvedUrl: cleanUrl,
     });
   } catch {
     return NextResponse.json({ error: "Could not parse URL" }, { status: 400 });

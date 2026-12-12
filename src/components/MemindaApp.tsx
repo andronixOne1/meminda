@@ -1106,6 +1106,30 @@ export default function MemindaApp() {
     }
   };
 
+  const resetAddItemForm = () => {
+    setAddTab("link");
+    setUrlInput("");
+    setIsScraping(false);
+    setNewTitle("");
+    setNewPrice("");
+    setNewStore("");
+    setNewCategory("other");
+    setNewImage("");
+    setNewDesc("");
+    setNewPriority("high");
+    setConversionInfo(null);
+  };
+
+  const openAddItemModal = () => {
+    resetAddItemForm();
+    setIsAddItemModalOpen(true);
+  };
+
+  const closeAddItemModal = () => {
+    setIsAddItemModalOpen(false);
+    resetAddItemForm();
+  };
+
   // URL Auto-Scrape Handler
   const handleAutoScrape = async (customUrl?: string) => {
     const targetUrl = customUrl ?? urlInput;
@@ -1119,6 +1143,7 @@ export default function MemindaApp() {
         body: JSON.stringify({ url: targetUrl }),
       });
       const data = await res.json();
+      if (data.resolvedUrl) setUrlInput(data.resolvedUrl);
       if (data.title) setNewTitle(data.title);
       setNewPrice(data.price ? String(data.price) : "");
       if (data.store) setNewStore(data.store);
@@ -1182,15 +1207,7 @@ export default function MemindaApp() {
     });
 
     if (res.ok) {
-      setIsAddItemModalOpen(false);
-      setUrlInput("");
-      setNewTitle("");
-      setNewPrice("");
-      setNewStore("");
-      setNewCategory("other");
-      setNewImage("");
-      setNewDesc("");
-      setConversionInfo(null);
+      closeAddItemModal();
       await fetchAllData(activeProfileUser?.id, activeWishlist.id, true);
       showToast(
         lang === "ka"
@@ -1522,7 +1539,7 @@ export default function MemindaApp() {
                     if (activePage !== "wishlist" || !isViewingOwnWishlist) {
                       openUserWishlist(currentUser.id);
                     }
-                    setIsAddItemModalOpen(true);
+                    openAddItemModal();
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#FF5A5F] to-[#FF7A45] hover:from-[#FF4248] hover:to-[#FF662A] text-white px-3 sm:px-3.5 py-2 text-xs font-extrabold shadow-sm shadow-[#FF5A5F]/25 transition cursor-pointer"
                 >
@@ -2367,7 +2384,7 @@ export default function MemindaApp() {
                     </button>
                     {activeWishlist && (
                       <button
-                        onClick={() => setIsAddItemModalOpen(true)}
+                        onClick={openAddItemModal}
                         className="inline-flex items-center gap-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 text-xs font-bold shadow-sm transition cursor-pointer shrink-0"
                       >
                         <Plus className="h-3.5 w-3.5 text-[#FFB800]" />
@@ -3676,7 +3693,7 @@ export default function MemindaApp() {
                 <span>{t.addModalTitle}</span>
               </h2>
               <button
-                onClick={() => setIsAddItemModalOpen(false)}
+                onClick={closeAddItemModal}
                 className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -3913,7 +3930,7 @@ export default function MemindaApp() {
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddItemModalOpen(false)}
+                  onClick={closeAddItemModal}
                   className="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   {t.cancelBtn}
