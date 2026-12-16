@@ -277,6 +277,7 @@ export default function MemindaApp() {
 
         const params = new URLSearchParams(window.location.search);
         const urlUsername = params.get("u")?.toLowerCase();
+        const urlWishlistId = params.get("w") || undefined;
         const urlUser = urlUsername
           ? loadedUsers.find((u) => u.username.toLowerCase() === urlUsername)
           : undefined;
@@ -294,7 +295,9 @@ export default function MemindaApp() {
         const userWls = loadedWishlists.filter((w) => w.ownerId === targetUserId);
         const targetWlId =
           preferredWishlistId ||
-          (userWls.some((w) => w.id === selectedWishlistId)
+          (urlWishlistId && userWls.some((w) => w.id === urlWishlistId)
+            ? urlWishlistId
+            : userWls.some((w) => w.id === selectedWishlistId)
             ? selectedWishlistId
             : userWls[0]?.id || "");
 
@@ -302,6 +305,21 @@ export default function MemindaApp() {
 
         if (openWishlistView || urlUser) {
           setActivePage("wishlist");
+          if (openWishlistView) {
+            const targetUserObj = loadedUsers.find((u) => u.id === targetUserId);
+            if (targetUserObj) {
+              const nextUrl = `/?u=${encodeURIComponent(targetUserObj.username)}${
+                preferredWishlistId
+                  ? `&w=${encodeURIComponent(preferredWishlistId)}`
+                  : ""
+              }`;
+              if (
+                window.location.pathname + window.location.search !== nextUrl
+              ) {
+                window.history.pushState({ page: "wishlist" }, "", nextUrl);
+              }
+            }
+          }
         }
       } catch (e) {
         console.error("Failed to fetch wishlists:", e);
@@ -349,15 +367,97 @@ export default function MemindaApp() {
     return () => unsub();
   }, []);
 
-  // Open a specific user's wishlist
+  // Sync Browser Back / Forward buttons (Desktop, iOS swipe-back, Android back)
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlUsername = params.get("u")?.toLowerCase();
+      const urlWishlistId = params.get("w") || undefined;
+
+      // Close open overlays on browser navigation
+      setAuthModalMode(null);
+      setIsProfileSettingsOpen(false);
+      setIsNewWishlistModalOpen(false);
+      setIsAddItemModalOpen(false);
+      setActiveReserveItem(null);
+      setItemPendingDelete(null);
+      setItemPendingUnreserve(null);
+      setIsPrivacyModalOpen(false);
+
+      if (urlUsername) {
+        const matchedUser = users.find(
+          (u) => u.username.toLowerCase() === urlUsername
+        );
+        if (matchedUser) {
+          setSelectedUserId(matchedUser.id);
+          const userWls = wishlists.filter((w) => w.ownerId === matchedUser.id);
+          const nextWlId =
+            urlWishlistId && userWls.some((w) => w.id === urlWishlistId)
+              ? urlWishlistId
+              : userWls[0]?.id || "";
+          setSelectedWishlistId(nextWlId);
+          setStatusFilter("all");
+          setPriceFilter("all");
+          setActivePage("wishlist");
+          window.scrollTo({ top: 0 });
+          return;
+        }
+      }
+
+      setActivePage("home");
+      window.scrollTo({ top: 0 });
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [users, wishlists]);
+
+  const pushHistoryUrl = (nextUrl: string) => {
+    try {
+      if (window.location.pathname + window.location.search !== nextUrl) {
+        window.history.pushState({ meminda: true }, "", nextUrl);
+      }
+    } catch {
+      // Ignore history error
+    }
+  };
+
+  // Navigate to Home Page (pushes browser history so Back/Forward work natively)
+  const goToHome = () => {
+    setActivePage("home");
+    pushHistoryUrl("/");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Open a specific user's wishlist (pushes browser history so Back returns to previous page)
   const openUserWishlist = (userId: string, wishlistId?: string) => {
     setSelectedUserId(userId);
     const userWls = wishlists.filter((w) => w.ownerId === userId);
-    setSelectedWishlistId(wishlistId || userWls[0]?.id || "");
+    const targetWlId = wishlistId || userWls[0]?.id || "";
+    setSelectedWishlistId(targetWlId);
     setStatusFilter("all");
     setPriceFilter("all");
     setActivePage("wishlist");
+
+    const targetUser = users.find((u) => u.id === userId);
+    if (targetUser) {
+      const nextUrl = `/?u=${encodeURIComponent(targetUser.username)}${
+        wishlistId ? `&w=${encodeURIComponent(wishlistId)}` : ""
+      }`;
+      pushHistoryUrl(nextUrl);
+    }
+
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Switch between multiple wishlists on the same profile (pushes history so Back returns to previous list)
+  const selectWishlistTab = (wlId: string) => {
+    setSelectedWishlistId(wlId);
+    if (activeProfileUser) {
+      pushHistoryUrl(
+        `/?u=${encodeURIComponent(activeProfileUser.username)}&w=${encodeURIComponent(wlId)}`
+      );
+    }
   };
 
   // Open Profile Settings Modal & prefill current user data
@@ -1007,7 +1107,7 @@ export default function MemindaApp() {
         setIsProfileSettingsOpen(false);
         setIsConfirmingAccountDelete(false);
         setCurrentUser(null);
-        setActivePage("home");
+        goToHome();
         await fetchAllData();
         showToast(
           lang === "ka"
@@ -1397,7 +1497,7 @@ export default function MemindaApp() {
           {/* Brand Logo -> Navigates to Main Landing Page */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
             <button
-              onClick={() => setActivePage("home")}
+              onClick={goToHome}
               className="flex items-center text-left cursor-pointer group shrink-0"
               aria-label="Meminda Home"
             >
@@ -1522,7 +1622,7 @@ export default function MemindaApp() {
 
             {activePage === "wishlist" && (
               <button
-                onClick={() => setActivePage("home")}
+                onClick={goToHome}
                 className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-2 text-xs font-bold transition cursor-pointer"
                 title={t.homeNav}
               >
@@ -2205,7 +2305,7 @@ export default function MemindaApp() {
           {/* Top Sub-bar: Back to Home */}
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 flex items-center justify-between gap-2">
             <button
-              onClick={() => setActivePage("home")}
+              onClick={goToHome}
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -2353,7 +2453,7 @@ export default function MemindaApp() {
                 {profileWishlists.map((wl) => (
                   <button
                     key={wl.id}
-                    onClick={() => setSelectedWishlistId(wl.id)}
+                    onClick={() => selectWishlistTab(wl.id)}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer shrink-0 ${
                       wl.id === activeWishlist?.id
                         ? "bg-white text-[#FF5A5F] shadow-sm font-extrabold"
